@@ -82,6 +82,12 @@ RUN set -xe; \
 #
 
 ###########################################################################
+# inotify-tools:
+###########################################################################
+RUN  apt-get -yqq install inotify-tools cron;
+
+
+###########################################################################
 # BZ2:
 ###########################################################################
 
@@ -1410,6 +1416,49 @@ RUN if [ ${INSTALL_DNSUTILS} = true ]; then \
     apt-get update && apt-get install -y dnsutils \
 ;fi
 
+
+
+###########################################################################
+# Install EUSPHP Library
+###########################################################################
+
+USER root
+
+RUN mkdir -p /var/certificates
+
+COPY ./eusphpei/certificates/* /var/certificates/
+
+RUN chmod -R 755 /var/certificates
+
+COPY ./eusphpei/eusphpei.64.8.1.4.tar /tmp/eusphpei.64.8.1.4.tar
+
+RUN mkdir -p /tmp/eusphpei
+
+RUN tar -C /tmp/eusphpei -xf /tmp/eusphpei.64.8.1.4.tar
+
+RUN mv /tmp/eusphpei/* $(php -r "echo ini_get('extension_dir');")/ \
+          && printf "extension=$(php -r "echo ini_get('extension_dir');")/eusphpe.so\n" > $PHP_INI_DIR/conf.d/eusphpe.ini \
+          && rm -rf /tmp/eusphpei
+
+RUN PHP_EXTENSION_DIR=$(php -r "echo ini_get('extension_dir');") \
+    && echo "PHP extension directory: $PHP_EXTENSION_DIR" \
+    && echo "LD_LIBRARY_PATH=$PHP_EXTENSION_DIR" >> /etc/environment
+
+
+
+#
+#ENV LD_LIBRARY_PATH /usr/local/lib/php/extensions/eusphpei
+#
+#RUN mkdir -p /usr/local/lib/php/extensions/eusphpei
+#
+#
+#
+#RUN chmod -R 755 /usr/local/lib/php/extensions/eusphpei
+#
+#
+#RUN echo "extension=/usr/local/lib/php/extensions/eusphpei/eusphpe.so" > $PHP_INI_DIR/conf.d/eusphpe.ini
+
+
 ###########################################################################
 # GraphViz extension
 ###########################################################################
@@ -1435,6 +1484,16 @@ RUN set -xe; php -v | grep -q "PHP ${LARADOCK_PHP_VERSION}."
 COPY ./laravel.ini /usr/local/etc/php/conf.d
 COPY ./xlaravel.pool.conf /usr/local/etc/php-fpm.d/
 
+COPY ./download-certificate.sh /var/scripts/download-certificate.sh
+
+RUN chmod +x /var/scripts/download-certificate.sh
+
+COPY cert-check-cron /etc/cron.d/cert_check_cron
+
+RUN crontab /etc/cron.d/cert_check_cron
+
+RUN service cron start
+
 USER root
 
 # Clean up
@@ -1456,6 +1515,16 @@ RUN groupmod -o -g ${PGID} www-data && \
 RUN if [ ${INSTALL_FAKETIME} = true ]; then \
     echo "/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1" > /etc/ld.so.preload \
 ;fi
+
+
+COPY ./eusphpei/osplm.ini /tmp/osplm.ini
+
+RUN mv /tmp/osplm.ini $(php -r "echo ini_get('extension_dir');")/osplm.ini
+
+RUN docker-php-ext-install gd
+RUN apt-get update && apt-get install -y libfreetype6-dev libjpeg62-turbo-dev libpng-dev
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg
+RUN docker-php-ext-install gd
 
 # Configure locale.
 ARG LOCALE=POSIX
