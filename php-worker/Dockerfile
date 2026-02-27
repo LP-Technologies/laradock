@@ -59,6 +59,19 @@ ENV PGID ${PGID}
 RUN addgroup -g ${PGID} laradock && \
   adduser -D -G laradock -u ${PUID} laradock
 
+###########################################################################
+# CodeQL CLI:
+###########################################################################
+
+ARG INSTALL_CODEQL=false
+ARG CODEQL_CLI_VERSION=latest
+ENV CODEQL_CLI_VERSION ${CODEQL_CLI_VERSION}
+
+RUN if [ "${INSTALL_CODEQL}" = true ]; then \
+  echo "WARNING: CodeQL CLI is not supported on Alpine/musl; skipping install in php-worker." >&2; \
+  echo "INFO: Use workspace or php-fpm containers for CodeQL commands." >&2; \
+  fi
+
 #Install BZ2:
 ARG INSTALL_BZ2=false
 RUN if [ ${INSTALL_BZ2} = true ]; then \

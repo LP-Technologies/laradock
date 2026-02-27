@@ -259,6 +259,32 @@ RUN if [ ${INSTALL_WP_CLI} = true ]; then \
 ;fi
 
 ###########################################################################
+# CodeQL CLI:
+###########################################################################
+
+ARG INSTALL_CODEQL=false
+ARG CODEQL_CLI_VERSION=latest
+ENV CODEQL_CLI_VERSION ${CODEQL_CLI_VERSION}
+
+RUN if [ "${INSTALL_CODEQL}" = true ]; then \
+    set -eux; \
+    if [ "$(uname -m)" != "x86_64" ] && [ "$(uname -m)" != "amd64" ]; then \
+      echo "WARNING: CodeQL CLI supports x86_64 Linux hosts only. Skipping in workspace ($(uname -m))." >&2; \
+    else \
+      if [ "${CODEQL_CLI_VERSION}" = "latest" ]; then \
+        CODEQL_DOWNLOAD_URL="https://github.com/github/codeql-cli-binaries/releases/latest/download/codeql-linux64.zip"; \
+      else \
+        CODEQL_DOWNLOAD_URL="https://github.com/github/codeql-cli-binaries/releases/download/v${CODEQL_CLI_VERSION}/codeql-linux64.zip"; \
+      fi; \
+      curl -fsSL -o /tmp/codeql.zip "${CODEQL_DOWNLOAD_URL}"; \
+      rm -rf /opt/codeql; \
+      unzip -q /tmp/codeql.zip -d /opt; \
+      ln -sf /opt/codeql/codeql /usr/local/bin/codeql; \
+      rm -f /tmp/codeql.zip; \
+    fi; \
+fi
+
+###########################################################################
 USER root
 
 ARG INSTALL_BZ2=false
